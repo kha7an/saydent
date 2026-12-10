@@ -10,7 +10,10 @@ import unittest
 from unittest.mock import patch
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
 from http.server import ThreadingHTTPServer
+from xml.etree import ElementTree
 
 from server import App, CONSENT_VERSION, RETENTION, handler_for
 
@@ -72,6 +75,44 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(re.search(r"consent_version: '([^']+)'", script)[1], CONSENT_VERSION)
         with urlopen(self.url + '/consent.html') as response:
             self.assertIn(f'datetime="{CONSENT_VERSION}"', response.read().decode())
+
+    def test_homepage_favicon_is_a_public_png(self):
+        with urlopen(self.url + '/') as response:
+            page = response.read().decode()
+        icon = re.search(r'<link rel="icon"[^>]* href="([^"]+)"', page)[1]
+        self.assertEqual(icon, 'favicon.png')
+        with urlopen(self.url + '/' + icon) as response:
+            self.assertEqual(response.headers.get_content_type(), 'image/png')
+            self.assertEqual(response.read(8), b'\x89PNG\r\n\x1a\n')
+
+    def test_search_crawlers_can_read_public_metadata(self):
+        robots = RobotFileParser()
+        with urlopen(self.url + '/robots.txt') as response:
+            self.assertEqual(response.headers.get_content_type(), 'text/plain')
+            robots.parse(response.read().decode().splitlines())
+        self.assertEqual(robots.site_maps(), ['https://saydentkzn.ru/sitemap.xml'])
+
+        with urlopen(self.url + '/sitemap.xml') as response:
+            self.assertIn(response.headers.get_content_type(), ('application/xml', 'text/xml'))
+            locations = ElementTree.parse(response).getroot().findall(
+                's:url/s:loc', {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'})
+        canonical_pages = ['https://saydentkzn.ru/', 'https://saydentkzn.ru/license.html']
+        self.assertEqual([location.text for location in locations], canonical_pages)
+
+        for path in ('/robots.txt', '/sitemap.xml'):
+            with urlopen(Request(self.url + path, method='HEAD')) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), b'')
+        for url in canonical_pages:
+            with urlopen(self.url + urlsplit(url).path) as response:
+                self.assertIn(f'<link rel="canonical" href="{url}">', response.read().decode())
+        with urlopen(self.url + '/index.html') as response:
+            self.assertIn('<link rel="canonical" href="https://saydentkzn.ru/">', response.read().decode())
+
+        for crawler in ('Googlebot', 'YandexBot', 'OAI-SearchBot'):
+            for path in ('/', '/license.html', '/favicon.png', '/images/reception-saydent.jpg'):
+                self.assertTrue(robots.can_fetch(crawler, self.url + path))
+            self.assertFalse(robots.can_fetch(crawler, self.url + '/api/appointments'))
 
     def test_reject_invalid_requests_and_rate_limit(self):
         for field, value in [('consent', False), ('consent', 1), ('consent_version', 'old'),

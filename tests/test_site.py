@@ -28,7 +28,7 @@ class SiteTests(unittest.TestCase):
     def test_unique_ids_and_reference_targets(self):
         self.assertEqual([key for key, count in Counter(self.ids).items() if count > 1], [])
         for _, attrs in self.elements:
-            for key in ('aria-labelledby', 'aria-describedby', 'aria-controls', 'for'):
+            for key in ('aria-labelledby', 'aria-describedby', 'aria-controls', 'for', 'itemref'):
                 for target in attrs.get(key, '').split():
                     self.assertIn(target, self.ids)
             if attrs.get('href', '').startswith('#'):
@@ -49,12 +49,32 @@ class SiteTests(unittest.TestCase):
                 self.assertGreater(int(attrs['height']), 0)
 
     def test_external_services_require_a_link_click(self):
+        metadata_links = [
+            {'rel': 'canonical', 'href': 'https://saydentkzn.ru/'},
+            {'itemprop': 'url', 'href': 'https://saydentkzn.ru/'},
+            {'itemprop': 'hasMap', 'href': 'https://yandex.ru/maps/org/230601013453/'},
+        ]
         for tag, attrs in self.elements:
-            if tag != 'a':
+            if tag != 'a' and not (tag == 'link' and attrs in metadata_links):
                 for key in ('src', 'href'):
                     self.assertFalse(urlsplit(attrs.get(key, '')).netloc, attrs)
         self.assertTrue(any(tag == 'a' and attrs.get('href', '').startswith('https://yandex.ru/maps/?rtext=')
                             for tag, attrs in self.elements))
+
+    def test_clinic_markup_uses_visible_contact_details(self):
+        contacts = next(attrs for _, attrs in self.elements if attrs.get('id') == 'contacts')
+        self.assertIn('itemscope', contacts)
+        self.assertEqual(contacts.get('itemtype'), 'https://schema.org/Dentist')
+        image = next(attrs for tag, attrs in self.elements
+                     if tag == 'img' and attrs.get('id') == contacts.get('itemref'))
+        self.assertEqual(image.get('itemprop'), 'image')
+        self.assertIn(('address', {'itemprop': 'address', 'itemscope': None,
+                                   'itemtype': 'https://schema.org/PostalAddress'}), self.elements)
+        phone_link = next(attrs['href'] for tag, attrs in self.elements
+                          if tag == 'a' and attrs.get('class') == 'contact-phone')
+        phone = next(attrs['value'] for tag, attrs in self.elements
+                     if tag == 'data' and attrs.get('itemprop') == 'telephone')
+        self.assertEqual(phone_link, f'tel:{phone}')
 
     def test_external_links_are_safe(self):
         for tag, attrs in self.elements:

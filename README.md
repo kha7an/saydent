@@ -89,9 +89,10 @@ sqlite3 -readonly "$DATABASE_PATH" "SELECT count(*) AS pending, datetime(min(cre
 `kernel-panic.conf` в `/etc/sysctl.d/` задаёт перезагрузку через 30 секунд после паники ядра.
 Для оповещения при недоступности самого VPS нужен внешний монитор.
 
-Обработчик раздаёт только публичные HTML/CSS/JS и изображения, блокирует `.git`, `.env`,
+Обработчик раздаёт только публичные файлы сайта, блокирует `.git`, `.env`,
 README, тесты и БД. Если статику раздаёт сам proxy, публикуйте только `index.html`, `privacy.html`,
-`consent.html`, `license.html`, `style.css`, `script.js`, `saydent-license.pdf`, `images/`; не раздавайте корень репозитория целиком.
+`consent.html`, `license.html`, `style.css`, `script.js`, `favicon.png`, `saydent-license.pdf`, `robots.txt`,
+`sitemap.xml` и `images/`. Не раздавайте корень репозитория целиком.
 Простой `python3 -m http.server` годится только для просмотра: API в нём отсутствует.
 
 ## Перед приёмом реальных заявок
