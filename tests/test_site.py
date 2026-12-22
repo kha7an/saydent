@@ -119,7 +119,7 @@ class SiteTests(unittest.TestCase):
 
         prices = Prices()
         prices.feed((ROOT / 'index.html').read_text())
-        self.assertEqual([len(rows) for rows in prices.sections], [23, 20, 27, 37, 5, 1])
+        self.assertEqual([len(rows) for rows in prices.sections], [23, 20, 27, 35, 5, 1])
         rows = [row for section in prices.sections for row in section]
         self.assertEqual(sum(price == '0 ₽' for _, price in rows), 3)
         self.assertIn(['Повторный прием,запланированный врачом', '0 ₽'], rows)
@@ -133,6 +133,7 @@ class SiteTests(unittest.TestCase):
         self.assertIn(['Восстановление зуба коронкой на имплантате с полированной шейкой (цирконевая коронка)', '33 000 ₽'], rows)
         self.assertFalse(any(brand in name for name, _ in rows
                              for brand in ('Neobiotech', 'Riellens', 'Neodent')))
+        self.assertFalse(any('постоянный протез из циркония' in name for name, _ in rows))
         self.assertIn(['Прицельный снимок', '300 ₽'], rows)
         self.assertTrue(all(price.endswith(' ₽') and price[:-2].replace(' ', '').isdigit()
                             for _, price in rows))
