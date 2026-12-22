@@ -119,12 +119,20 @@ class SiteTests(unittest.TestCase):
 
         prices = Prices()
         prices.feed((ROOT / 'index.html').read_text())
-        self.assertEqual([len(rows) for rows in prices.sections], [19, 20, 27, 38, 5, 1])
+        self.assertEqual([len(rows) for rows in prices.sections], [23, 20, 27, 37, 5, 1])
         rows = [row for section in prices.sections for row in section]
         self.assertEqual(sum(price == '0 ₽' for _, price in rows), 3)
         self.assertIn(['Повторный прием,запланированный врачом', '0 ₽'], rows)
-        self.assertIn(['Внутрикостная дентальная имплантация (операция All on 4)', '180 000 ₽'], rows)
-        self.assertIn(['Восстановление зуба коронкой на имплантате Neobiotech(цирконевая коронка)', '34 900 ₽'], rows)
+        self.assertIn(['Удаление зуба (простое)', '4 000 ₽'], rows)
+        self.assertIn(['Удаление зуба (мудрости простое)', '5 500 ₽'], rows)
+        self.assertIn(['Внутрикостная дентальная имплантация (стандартный имплантат)', '25 000 ₽'], rows)
+        self.assertIn(['Внутрикостная дентальная имплантация (операция All on 4)', '148 000 ₽'], rows)
+        self.assertIn(['Внутрикостная дентальная имплантация (операция All on 6)', '220 000 ₽'], rows)
+        self.assertIn(['Восстановление зуба коронкой (цирконевая коронка)', '25 000 ₽'], rows)
+        self.assertIn(['Восстановление зуба коронкой на имплантате (цирконевая коронка)', '30 000 ₽'], rows)
+        self.assertIn(['Восстановление зуба коронкой на имплантате с полированной шейкой (цирконевая коронка)', '33 000 ₽'], rows)
+        self.assertFalse(any(brand in name for name, _ in rows
+                             for brand in ('Neobiotech', 'Riellens', 'Neodent')))
         self.assertIn(['Прицельный снимок', '300 ₽'], rows)
         self.assertTrue(all(price.endswith(' ₽') and price[:-2].replace(' ', '').isdigit()
                             for _, price in rows))
